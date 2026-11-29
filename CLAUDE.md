@@ -263,7 +263,7 @@ A mano, desde el front en `http://localhost`, todo en el Kubernetes de Docker De
   - Usuarios de Pablo `main` en `68a1763`;
   - agente de Pablo `main` en `95abeb5`;
   - front de Ien `main` en `4854998`: su nginx reenvía `/graphql` y `/archivos` a `bff:3000`, con un Service `LoadBalancer` en `http://localhost` y 2 réplicas.
-- **12 pods `1/1 Running`:** agente, bff, front ×2, kafka, material, material-mongo, sesiones, sesiones-postgres, usuarios y usuarios-postgres.
+- **11 pods `1/1 Running`:** agente, bff, front ×2, kafka, material, material-mongo, sesiones, sesiones-postgres, usuarios y usuarios-postgres.
 - **Secrets creados a mano** (no se versionan):
   - `jwt-secret`;
   - `sesiones-secrets`;
