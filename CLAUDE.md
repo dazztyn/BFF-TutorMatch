@@ -263,7 +263,7 @@ A mano, desde el front en `http://localhost`, todo en el Kubernetes de Docker De
   - Usuarios de Pablo `main` en `68a1763`;
   - agente de Pablo `main` en `95abeb5`;
   - front de Ien `main` en `4854998`: su nginx reenvía `/graphql` y `/archivos` a `bff:3000`, con un Service `LoadBalancer` en `http://localhost` y 2 réplicas.
-- **12 pods `1/1 Running`:** agente, bff, front ×2, kafka, material, material-mongo, sesiones, sesiones-postgres, usuarios y usuarios-postgres.
+- **11 pods `1/1 Running`:** agente, bff, front ×2, kafka, material, material-mongo, sesiones, sesiones-postgres, usuarios y usuarios-postgres.
 - **Secrets creados a mano** (no se versionan):
   - `jwt-secret`;
   - `sesiones-secrets`;
@@ -281,7 +281,7 @@ Funcionó todo, con cuentas nuevas (en el cluster, Usuarios parte con una base v
 - El alumno reservó desde el calendario y vio la reserva pendiente con el nombre de la tutora; la tutora la confirmó.
 - La tutora publicó un aviso y subió un PDF de ~1 MB:
   - el alumno los ve en Archivos y Avisos y puede descargar el PDF;
-  - nginx deja pasar el archivo;
+  - el PDF pesaba 1.004,9 KB, menos del megabyte que nginx permite por defecto: falta probar su límite de 11 MB con un archivo más grande;
   - Material decide la visibilidad con su copia de las sesiones, armada desde Kafka.
 - El agente buscó horarios de Cálculo II y reservó el del miércoles 2 de diciembre (`sesion.creada`; el front muestra "Reserva creada").
 - La sesión se finalizó desde el front y el alumno la evaluó con 5 estrellas.

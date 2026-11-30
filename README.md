@@ -162,6 +162,8 @@ En la imagen, el esquema GraphQL se arma en memoria: no se escribe `schema.gql`.
 
 El manifiesto está en [`k8s/bff.yaml`](k8s/bff.yaml): un Deployment y un Service `ClusterIP` llamado `bff`, en el puerto 3000. Sigue las mismas convenciones que el resto del equipo: YAML simple en el namespace por defecto, imagen construida en el equipo y sin registro.
 
+Para levantar el sistema completo en un equipo nuevo, ver [docs/levantar-en-otro-equipo.md](docs/levantar-en-otro-equipo.md).
+
 **Requisitos:** activar Kubernetes en Docker Desktop (Settings → Kubernetes). `kubectl config current-context` debe responder `docker-desktop`.
 
 1. Construye la imagen, con el submódulo `contracts/` descargado:
@@ -175,7 +177,7 @@ El manifiesto está en [`k8s/bff.yaml`](k8s/bff.yaml): un Deployment y un Servic
    **Debe tener 32 caracteres o más y no puede ser el valor de desarrollo** (`dev-secret-cambiar-en-produccion`): Usuarios corre con `APP_ENV=production` y, si no se cumple, no arranca (`CrashLoopBackOff`). Este comando genera uno aleatorio de 48 caracteres sin mostrarlo:
 
    ```powershell
-   $b = New-Object byte[] 36; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); kubectl create secret generic jwt-secret --from-literal=secret=([Convert]::ToBase64String($b))
+   $b = New-Object byte[] 36; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); kubectl create secret generic jwt-secret --from-literal=secret=$([Convert]::ToBase64String($b))
    ```
 
    Si lo cambias después, reinicia los dos: `kubectl rollout restart deployment/usuarios deployment/bff`.
