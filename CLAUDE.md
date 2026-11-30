@@ -252,6 +252,42 @@ Funcionó todo:
 
 Observación: `sesiones(estado: PENDIENTE)` sin `tutorId` ni `estudianteId`, y sin token, devolvió también las sesiones de otros usuarios (de una prueba anterior). Ver "Próximos pasos".
 
+### Prueba del sistema completo en Kubernetes (2026-11-28)
+
+A mano, desde el front en `http://localhost`, todo en el Kubernetes de Docker Desktop:
+
+- **Versiones:**
+  - BFF `main` en `844eba9`;
+  - Sesiones `main` en `4704ada`, con su Postgres y el Kafka compartido;
+  - Material de Ien en la rama `feat/kubernetes` (`3ce20a4`, con `k8s/mongo.yaml` y `k8s/material.yaml`), todavía sin PR;
+  - Usuarios de Pablo `main` en `68a1763`;
+  - agente de Pablo `main` en `95abeb5`;
+  - front de Ien `main` en `4854998`: su nginx reenvía `/graphql` y `/archivos` a `bff:3000`, con un Service `LoadBalancer` en `http://localhost` y 2 réplicas.
+- **11 pods `1/1 Running`:** agente, bff, front ×2, kafka, material, material-mongo, sesiones, sesiones-postgres, usuarios y usuarios-postgres.
+- **Secrets creados a mano** (no se versionan):
+  - `jwt-secret`;
+  - `sesiones-secrets`;
+  - `material-secrets` (`mongo-password`; el Deployment arma `MONGO_URI` con `$(MONGO_PASSWORD)`);
+  - `usuarios-secrets` (`postgres-password` y `database-url`);
+  - `agente-secrets` (`gemini-api-key`).
+- **Problema encontrado y resuelto:** Usuarios quedó en `CrashLoopBackOff`.
+  - Con `APP_ENV=production` (lo pone su manifiesto), rechaza un `JWT_SECRET` que sea el valor de desarrollo o tenga menos de 32 caracteres.
+  - Se reemplazó `jwt-secret` por uno aleatorio de 48 caracteres, generado sin mostrarse.
+  - Se reiniciaron `usuarios` y `bff`, porque Usuarios firma los tokens y el BFF los verifica.
+
+Funcionó todo, con cuentas nuevas (en el cluster, Usuarios parte con una base vacía):
+
+- La tutora se inscribió en Cálculo I y Cálculo II y marcó casillas; una casilla de un ramo aparece bloqueada en el otro.
+- El alumno reservó desde el calendario y vio la reserva pendiente con el nombre de la tutora; la tutora la confirmó.
+- La tutora publicó un aviso y subió un PDF de ~1 MB:
+  - el alumno los ve en Archivos y Avisos y puede descargar el PDF;
+  - el PDF pesaba 1.004,9 KB, menos del megabyte que nginx permite por defecto: falta probar su límite de 11 MB con un archivo más grande;
+  - Material decide la visibilidad con su copia de las sesiones, armada desde Kafka.
+- El agente buscó horarios de Cálculo II y reservó el del miércoles 2 de diciembre (`sesion.creada`; el front muestra "Reserva creada").
+- La sesión se finalizó desde el front y el alumno la evaluó con 5 estrellas.
+
+Observación: en Archivos y Avisos del alumno, el front muestra "TUTOR · ID 5828903C", porque el tipo `Material` del BFF solo trae `tutorId`. Ver "Próximos pasos".
+
 Si Docker Desktop se reinicia, los contenedores de prueba quedan apagados. Para levantarlos en orden (PowerShell):
 
 ```powershell
@@ -304,7 +340,7 @@ Mientras estemos en la etapa 1, no escribas tests ni configures el pipeline salv
      - YAML simple en `k8s/` de cada repo, namespace por defecto, sin Helm ni Kustomize;
      - imagen `tutormatch-<servicio>:latest` construida en el equipo, con `imagePullPolicy: IfNotPresent` y sin registro;
      - Services `ClusterIP` con el nombre del servicio;
-     - Secret compartido `jwt-secret` (clave `secret`), creado a mano con `kubectl create secret`;
+     - Secret compartido `jwt-secret` (clave `secret`), creado a mano con `kubectl create secret`. Debe tener 32 caracteres o más y no ser el valor de desarrollo: Usuarios, con `APP_ENV=production`, no arranca si no (el README tiene un comando que lo genera sin mostrarlo);
      - sin root, con probes y límites.
    - ✅ BFF (2026-11-27): `k8s/bff.yaml`, con Deployment y Service `bff:3000`, porque el agente llama a `http://bff:3000/graphql`.
      - Variables: `NODE_ENV=production`, `SESIONES_GRPC_URL=sesiones:9090`, `USUARIOS_GRPC_URL=usuarios:9090`, `MATERIAL_GRPC_URL=material:9090`, `AGENTE_URL=http://agente:8081` y `JWT_SECRET` desde `jwt-secret`.
@@ -314,6 +350,7 @@ Mientras estemos en la etapa 1, no escribas tests ni configures el pipeline salv
      - `sesiones` sin token da `UNAUTHENTICATED`;
      - con token, lista desde Sesiones dentro del cluster (gRPC a `sesiones:9090`);
      - `ramos` da `SERVICE_UNAVAILABLE`, porque Usuarios todavía no está en el cluster.
-   - `jwt-secret` se creó con el valor de desarrollo `dev-secret-cambiar-en-produccion`; Usuarios debe usar el mismo.
+   - `jwt-secret`: primero se creó con el valor de desarrollo, y Usuarios lo rechazó. El 2026-11-28 se reemplazó por uno aleatorio de 48 caracteres.
    - ✅ Sesiones, su Postgres y Kafka desplegados por la sesión de Sesiones.
-   - Pendiente: Usuarios, Material, el agente y el front (con su nginx) en el cluster.
+   - ✅ Usuarios, Material (con su Mongo), el agente y el front (con su nginx) en el cluster. Sistema completo probado desde el front (2026-11-28, ver "Prueba del sistema completo en Kubernetes"). Los manifiestos de Material están en la rama `feat/kubernetes` de Ien, todavía sin mergear.
+7. Pendiente: un campo `tutor: Usuario` en `Material`, cargado en lote con el mismo cargador de usuarios, como en `BloqueDisponibilidad`. Así Ien puede pedir `tutor { nombre }` en Archivos y Avisos, que hoy muestran el id del tutor.

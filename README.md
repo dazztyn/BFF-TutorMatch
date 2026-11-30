@@ -162,6 +162,8 @@ En la imagen, el esquema GraphQL se arma en memoria: no se escribe `schema.gql`.
 
 El manifiesto está en [`k8s/bff.yaml`](k8s/bff.yaml): un Deployment y un Service `ClusterIP` llamado `bff`, en el puerto 3000. Sigue las mismas convenciones que el resto del equipo: YAML simple en el namespace por defecto, imagen construida en el equipo y sin registro.
 
+Para levantar el sistema completo en un equipo nuevo, ver [docs/levantar-en-otro-equipo.md](docs/levantar-en-otro-equipo.md).
+
 **Requisitos:** activar Kubernetes en Docker Desktop (Settings → Kubernetes). `kubectl config current-context` debe responder `docker-desktop`.
 
 1. Construye la imagen, con el submódulo `contracts/` descargado:
@@ -170,11 +172,15 @@ El manifiesto está en [`k8s/bff.yaml`](k8s/bff.yaml): un Deployment y un Servic
    docker build -t tutormatch-bff:latest .
    ```
 
-2. Crea el Secret `jwt-secret` (clave `secret`), **con el mismo valor que usa Usuarios**. Si Usuarios ya lo creó, sáltate este paso. No se versiona:
+2. Crea el Secret `jwt-secret` (clave `secret`). Lo comparten Usuarios, que firma los tokens, y el BFF, que los verifica. Si ya existe, sáltate este paso. No se versiona.
+
+   **Debe tener 32 caracteres o más y no puede ser el valor de desarrollo** (`dev-secret-cambiar-en-produccion`): Usuarios corre con `APP_ENV=production` y, si no se cumple, no arranca (`CrashLoopBackOff`). Este comando genera uno aleatorio de 48 caracteres sin mostrarlo:
 
    ```powershell
-   kubectl create secret generic jwt-secret --from-literal=secret=EL-MISMO-DE-USUARIOS
+   $b = New-Object byte[] 36; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); kubectl create secret generic jwt-secret --from-literal=secret=$([Convert]::ToBase64String($b))
    ```
+
+   Si lo cambias después, reinicia los dos: `kubectl rollout restart deployment/usuarios deployment/bff`.
 
 3. Aplica y revisa que el pod quede `Running`:
 
@@ -198,7 +204,7 @@ El manifiesto está en [`k8s/bff.yaml`](k8s/bff.yaml): un Deployment y un Servic
 
 Si cambias el código, reconstruye la imagen y reinicia el pod con `kubectl rollout restart deployment/bff`.
 
-Dentro del clúster, el BFF busca a los demás servicios por el nombre de su Service: `sesiones:9090`, `usuarios:9090`, `material:9090` y `http://agente:8081`. Si alguno todavía no está desplegado, las operaciones que lo usan responden `SERVICE_UNAVAILABLE`, y el resto funciona.
+Dentro del clúster, el BFF busca a los demás servicios por el nombre de su Service: `sesiones:9090`, `usuarios:9090`, `material:9090` y `http://agente:8081`. Si alguno no está desplegado, las operaciones que lo usan responden `SERVICE_UNAVAILABLE`, y el resto funciona. El sistema completo (los seis servicios, sus bases y Kafka) se probó en el cluster de Docker Desktop el 2026-11-28, desde el front en `http://localhost`.
 
 **Cómo llega el navegador (acordado):** el Service del BFF queda `ClusterIP`, sin controlador de ingress. El nginx del front sirve el build de React y reenvía `/graphql` y `/archivos` a `bff:3000`. Así el navegador ve un solo origen y no hace falta CORS. El agente también llama a `http://bff:3000/graphql`.
 
